@@ -1,0 +1,27 @@
+node_modules/
+.next/
+frontend/next-env.d.ts
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.eslintcache
+*.log
+.DS_Store
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Generated clients only; keep Prisma schema and migrations in Git.
+.prisma/
+backend/src/generated/prisma/
+backend/prisma/generated/
+pgdata/
+postgres-data/
+*.dump
+*.sql.gz
