@@ -1,0 +1,35 @@
+{
+  "name": "@securebytes/backend",
+  "private": true,
+  "description": "NestJS and TypeScript REST API",
+  "scripts": {
+    "dev": "node --watch-path=src dev.cjs",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "npm run build && node --test dist/auth.test.js dist/attendance/foundation.test.js dist/leave/*.test.js dist/payroll/*.test.js dist/reports/metrics.test.js dist/self-service/*.test.js",
+    "demo:create": "npm run build && node dist/demo.js",
+    "demo:seed": "npm run build && node dist/demo-seed.js",
+    "demo:payroll": "npm run build && node dist/payroll/demo.js",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.15",
+    "@nestjs/core": "11.2.15",
+    "@nestjs/jwt": "11.0.2",
+    "@nestjs/platform-express": "11.2.15",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1"
+  }
+}

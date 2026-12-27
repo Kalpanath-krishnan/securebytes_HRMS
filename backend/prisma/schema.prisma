@@ -1,0 +1,714 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  securityEvents    SecurityEvent[]
+  announcements     Announcement[]
+  attendanceImports AttendanceImportBatch[]
+  salaryStructures  SalaryStructure[]
+  payrollPeriods    PayrollPeriod[]
+  leaveTypes        LeaveType[]
+  holidays          Holiday[]
+  id                String                  @id @default(uuid()) @db.Uuid
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  name              String
+  branches          Branch[]
+  departments       Department[]
+  designations      Designation[]
+  roles             Role[]
+  users             User[]
+  employees         Employee[]
+  shifts            Shift[]
+}
+
+model Branch {
+  leavePolicies BranchLeavePolicyAssignment[]
+  workDates     BranchWorkDate[]
+  active        Boolean                       @default(true)
+  id            String                        @id @default(uuid()) @db.Uuid
+  createdAt     DateTime                      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                      @updatedAt @db.Timestamptz(3)
+  companyId     String                        @db.Uuid
+  company       Company                       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name          String
+  employees     Employee[]
+
+  @@unique([companyId, id])
+}
+
+model Department {
+  active    Boolean    @default(true)
+  id        String     @id @default(uuid()) @db.Uuid
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+  companyId String     @db.Uuid
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  employees Employee[]
+
+  @@unique([companyId, id])
+}
+
+model Designation {
+  id        String     @id @default(uuid()) @db.Uuid
+  companyId String     @db.Uuid
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+  employees Employee[]
+
+  @@unique([companyId, id])
+}
+
+model Role {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  companyId String   @db.Uuid
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  users     User[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+}
+
+model User {
+  sessions               AuthSession[]
+  securityEvents         SecurityEvent[]
+  publishedAnnouncements Announcement[]  @relation("AnnouncementPublisher")
+  archivedAnnouncements  Announcement[]  @relation("AnnouncementArchiver")
+  id                     String          @id @default(uuid()) @db.Uuid
+  createdAt              DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime        @updatedAt @db.Timestamptz(3)
+  companyId              String          @db.Uuid
+  company                Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  email                  String
+  passwordHash           String?
+  roleId                 String?         @db.Uuid
+  employeeId             String?         @db.Uuid
+  role                   Role?           @relation(fields: [companyId, roleId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  employee               Employee?       @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyId, email])
+  @@unique([companyId, employeeId])
+  @@unique([companyId, id])
+  @@index([companyId, roleId])
+}
+
+model AuthSession {
+  id        String    @id @db.Uuid
+  companyId String    @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [companyId, userId], references: [companyId, id], onDelete: Cascade, onUpdate: Restrict)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+enum SecurityAction {
+  LOGIN_SUCCEEDED
+  LOGIN_REJECTED
+  SESSION_REVOKED
+  ORGANIZATION_CHANGED
+  EMPLOYEE_CHANGED
+  REPORT_EXPORTED
+  PAYSLIP_DOWNLOADED
+}
+
+model SecurityEvent {
+  id         String         @id @default(uuid()) @db.Uuid
+  companyId  String         @db.Uuid
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorId    String?        @db.Uuid
+  actor      User?          @relation(fields: [companyId, actorId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  action     SecurityAction
+  resource   String?
+  targetId   String?        @db.Uuid
+  occurredAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([companyId, occurredAt])
+}
+
+model Announcement {
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @db.Uuid
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title       String
+  body        String
+  publishedAt DateTime  @default(now()) @db.Timestamptz(3)
+  publishedBy String    @db.Uuid
+  publisher   User      @relation("AnnouncementPublisher", fields: [companyId, publishedBy], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  archivedAt  DateTime? @db.Timestamptz(3)
+  archivedBy  String?   @db.Uuid
+  archiver    User?     @relation("AnnouncementArchiver", fields: [companyId, archivedBy], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([companyId, publishedAt, id])
+}
+
+model Employee {
+  profileChanges    ProfileChangeRequest[]
+  attendanceImports AttendanceImportRow[]
+  documents         EmployeeDocument[]
+  phoneChanges      PhoneChangeRequest[]
+  salaryAssignments SalaryAssignment[]
+  payrollRecords    PayrollRecord[]
+  leaveRequests     LeaveRequest[]
+  leaveLedger       LeaveLedger[]
+  shiftAssignments  ShiftAssignment[]
+  attendance        AttendanceRecord[]
+  firstName         String?
+  lastName          String?
+  workEmail         String?
+  phone             String?
+  employmentType    String?
+  joiningDate       DateTime?                   @db.Date
+  active            Boolean                     @default(true)
+  designationId     String?                     @db.Uuid
+  managerId         String?                     @db.Uuid
+  designation       Designation?                @relation(fields: [companyId, designationId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  manager           Employee?                   @relation("ReportingLine", fields: [companyId, managerId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  reports           Employee[]                  @relation("ReportingLine")
+  history           EmployeeAssignmentHistory[]
+  id                String                      @id @default(uuid()) @db.Uuid
+  createdAt         DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                    @updatedAt @db.Timestamptz(3)
+  companyId         String                      @db.Uuid
+  company           Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employeeNumber    String
+  name              String
+  branchId          String?                     @db.Uuid
+  departmentId      String?                     @db.Uuid
+  branch            Branch?                     @relation(fields: [companyId, branchId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  department        Department?                 @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  user              User?
+
+  @@unique([companyId, id])
+  @@unique([companyId, employeeNumber])
+  @@index([companyId, branchId])
+  @@index([companyId, departmentId])
+  @@index([companyId, designationId])
+  @@index([companyId, managerId])
+}
+
+model Shift {
+  id           String            @id @default(uuid()) @db.Uuid
+  companyId    String            @db.Uuid
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name         String
+  startTime    String
+  endTime      String
+  timeZone     String
+  graceMinutes Int
+  breakMinutes Int
+  allowRemote  Boolean
+  active       Boolean
+  assignments  ShiftAssignment[]
+
+  @@unique([companyId, id])
+}
+
+model ShiftAssignment {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @db.Uuid
+  employeeId    String   @db.Uuid
+  shiftId       String   @db.Uuid
+  employee      Employee @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  shift         Shift    @relation(fields: [companyId, shiftId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  effectiveFrom DateTime @db.Date
+  schedule      Json
+  assignedBy    String   @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([companyId, employeeId, effectiveFrom])
+}
+
+model AttendanceRecord {
+  id          String                 @id @default(uuid()) @db.Uuid
+  companyId   String                 @db.Uuid
+  employeeId  String                 @db.Uuid
+  employee    Employee               @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  date        DateTime               @db.Date
+  originalIn  DateTime?              @db.Timestamptz(3)
+  originalOut DateTime?              @db.Timestamptz(3)
+  openKey     Boolean?
+  schedule    Json
+  source      AttendanceSource
+  remote      Boolean                @default(false)
+  notes       String?
+  corrections AttendanceCorrection[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, employeeId, date])
+  @@unique([companyId, employeeId, openKey])
+  @@index([companyId, date, id])
+}
+
+enum AttendanceSource {
+  SELF_SERVICE
+  CORRECTION
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model AttendanceCorrection {
+  id               String           @id @default(uuid()) @db.Uuid
+  companyId        String           @db.Uuid
+  recordId         String           @db.Uuid
+  record           AttendanceRecord @relation(fields: [companyId, recordId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy      String           @db.Uuid
+  requestedAt      DateTime         @default(now()) @db.Timestamptz(3)
+  reason           String
+  originalIn       DateTime?        @db.Timestamptz(3)
+  originalOut      DateTime?        @db.Timestamptz(3)
+  baselineIn       DateTime?        @db.Timestamptz(3)
+  baselineOut      DateTime?        @db.Timestamptz(3)
+  requestedIn      DateTime         @db.Timestamptz(3)
+  requestedOut     DateTime?        @db.Timestamptz(3)
+  status           CorrectionStatus @default(PENDING)
+  pendingKey       Boolean?         @default(true)
+  decidedBy        String?          @db.Uuid
+  decidedAt        DateTime?        @db.Timestamptz(3)
+  approvedRevision Int?
+  decisionReason   String?
+
+  @@unique([companyId, recordId, pendingKey])
+  @@unique([companyId, recordId, approvedRevision])
+  @@index([companyId, recordId, status, decidedAt])
+}
+
+enum LeaveApproval {
+  MANAGER
+  MANAGER_THEN_HR
+}
+
+enum LeaveStatus {
+  PENDING_MANAGER
+  PENDING_HR
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum LeaveLedgerKind {
+  OPENING
+  ALLOCATION
+  ACCRUAL
+  CARRY_FORWARD
+  ADJUSTMENT
+  CONSUMPTION
+  RESTORATION
+}
+
+model LeaveType {
+  id          String        @id @default(uuid()) @db.Uuid
+  companyId   String        @db.Uuid
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name        String
+  description String?
+  paid        Boolean
+  active      Boolean       @default(true)
+  policies    LeavePolicy[]
+  ledger      LeaveLedger[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+}
+
+model LeavePolicy {
+  allowHalfDay      Boolean                       @default(false)
+  excludeHolidays   Boolean                       @default(false)
+  branchAssignments BranchLeavePolicyAssignment[]
+  id                String                        @id @default(uuid()) @db.Uuid
+  companyId         String                        @db.Uuid
+  typeId            String                        @db.Uuid
+  type              LeaveType                     @relation(fields: [companyId, typeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  effectiveFrom     DateTime                      @db.Date
+  employmentType    String?
+  approval          LeaveApproval
+  allowCarryForward Boolean
+  createdBy         String                        @db.Uuid
+  createdAt         DateTime                      @default(now()) @db.Timestamptz(3)
+  requests          LeaveRequest[]
+
+  @@unique([companyId, typeId, effectiveFrom])
+  @@unique([companyId, typeId, id])
+}
+
+model BranchLeavePolicyAssignment {
+  id            String      @id @default(uuid()) @db.Uuid
+  companyId     String      @db.Uuid
+  branchId      String      @db.Uuid
+  branch        Branch      @relation(fields: [companyId, branchId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  typeId        String      @db.Uuid
+  policyId      String      @db.Uuid
+  policy        LeavePolicy @relation(fields: [companyId, typeId, policyId], references: [companyId, typeId, id], onDelete: Restrict, onUpdate: Restrict)
+  effectiveFrom DateTime    @db.Date
+  createdBy     String      @db.Uuid
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([companyId, branchId, typeId, effectiveFrom])
+}
+
+enum LeavePortion {
+  FULL
+  AM
+  PM
+}
+
+model LeaveRequest {
+  portion       LeavePortion  @default(FULL)
+  excludedDates DateTime[]    @default([]) @db.Date
+  id            String        @id @default(uuid()) @db.Uuid
+  companyId     String        @db.Uuid
+  employeeId    String        @db.Uuid
+  employee      Employee      @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  typeId        String        @db.Uuid
+  policyId      String        @db.Uuid
+  policy        LeavePolicy   @relation(fields: [companyId, typeId, policyId], references: [companyId, typeId, id], onDelete: Restrict, onUpdate: Restrict)
+  startDate     DateTime      @db.Date
+  endDate       DateTime      @db.Date
+  days          Int
+  paid          Boolean
+  reason        String
+  submittedBy   String        @db.Uuid
+  submittedAt   DateTime      @default(now()) @db.Timestamptz(3)
+  status        LeaveStatus   @default(PENDING_MANAGER)
+  events        LeaveEvent[]
+  ledger        LeaveLedger[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, employeeId, typeId, id])
+  @@index([companyId, employeeId, startDate, endDate])
+  @@index([companyId, status, submittedAt])
+}
+
+model LeaveEvent {
+  id         String       @id @default(uuid()) @db.Uuid
+  companyId  String       @db.Uuid
+  requestId  String       @db.Uuid
+  request    LeaveRequest @relation(fields: [companyId, requestId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorId    String       @db.Uuid
+  fromStatus LeaveStatus?
+  toStatus   LeaveStatus
+  comment    String?
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([companyId, requestId, createdAt])
+}
+
+model LeaveLedger {
+  halfDayOffset Int             @default(0)
+  id            String          @id @default(uuid()) @db.Uuid
+  companyId     String          @db.Uuid
+  employeeId    String          @db.Uuid
+  employee      Employee        @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  typeId        String          @db.Uuid
+  type          LeaveType       @relation(fields: [companyId, typeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestId     String?         @db.Uuid
+  request       LeaveRequest?   @relation(fields: [companyId, employeeId, typeId, requestId], references: [companyId, employeeId, typeId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind          LeaveLedgerKind
+  days          Int
+  actorId       String          @db.Uuid
+  reason        String
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@unique([companyId, requestId, kind])
+  @@index([companyId, employeeId, typeId])
+}
+
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name        String
+  date        DateTime @db.Date
+  description String?
+  active      Boolean  @default(true)
+
+  @@unique([companyId, id])
+  @@index([companyId, date])
+}
+
+enum PayrollStatus {
+  DRAFT
+  PROCESSING
+  REVIEWED
+  APPROVED
+  LOCKED
+}
+
+model SalaryStructure {
+  id                   String             @id @default(uuid()) @db.Uuid
+  companyId            String             @db.Uuid
+  company              Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name                 String
+  effectiveFrom        DateTime           @db.Date
+  basic                Int
+  hra                  Int
+  otherEarnings        Int
+  fixedDeductions      Int
+  employerContribution Int
+  active               Boolean            @default(true)
+  assignments          SalaryAssignment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name, effectiveFrom])
+}
+
+model SalaryAssignment {
+  id          String          @id @default(uuid()) @db.Uuid
+  companyId   String          @db.Uuid
+  employeeId  String          @db.Uuid
+  structureId String          @db.Uuid
+  employee    Employee        @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  structure   SalaryStructure @relation(fields: [companyId, structureId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  from        DateTime        @db.Date
+  to          DateTime?       @db.Date
+  assignedBy  String          @db.Uuid
+
+  @@unique([companyId, employeeId, from])
+}
+
+model PayrollPeriod {
+  id         String          @id @default(uuid()) @db.Uuid
+  companyId  String          @db.Uuid
+  company    Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  month      Int
+  year       Int
+  startDate  DateTime        @db.Date
+  endDate    DateTime        @db.Date
+  basicBasis Boolean
+  status     PayrollStatus   @default(DRAFT)
+  createdBy  String          @db.Uuid
+  reviewedBy String?         @db.Uuid
+  approvedBy String?         @db.Uuid
+  lockedAt   DateTime?       @db.Timestamptz(3)
+  records    PayrollRecord[]
+  events     PayrollEvent[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, year, month])
+}
+
+model PayrollRecord {
+  inputSnapshot     Json?
+  reversesRecordId  String?         @db.Uuid
+  reverses          PayrollRecord?  @relation("PayrollAdjustmentReversal", fields: [companyId, employeeId, reversesRecordId], references: [companyId, employeeId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy        PayrollRecord[] @relation("PayrollAdjustmentReversal")
+  id                String          @id @default(uuid()) @db.Uuid
+  companyId         String          @db.Uuid
+  periodId          String          @db.Uuid
+  employeeId        String          @db.Uuid
+  period            PayrollPeriod   @relation(fields: [companyId, periodId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  employee          Employee        @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  employeeSnapshot  Json
+  salarySnapshot    Json
+  workingDays       Int
+  paidDays          Int
+  unpaidDays        Int
+  presentDays       Int
+  gross             Int
+  unpaidDeduction   Int
+  fixedDeductions   Int
+  adjustment        Int             @default(0)
+  net               Int
+  calculationStatus String          @default("CALCULATED")
+
+  @@unique([companyId, periodId, employeeId])
+  @@unique([companyId, employeeId, id])
+  @@unique([companyId, reversesRecordId])
+  @@index([companyId, employeeId])
+}
+
+model PayrollEvent {
+  id        String        @id @default(uuid()) @db.Uuid
+  companyId String        @db.Uuid
+  periodId  String        @db.Uuid
+  period    PayrollPeriod @relation(fields: [companyId, periodId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  action    String
+  actorId   String        @db.Uuid
+  detail    Json?
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@index([companyId, periodId, createdAt])
+}
+
+enum EmployeeDocumentAction {
+  UPLOADED
+  DOWNLOADED
+  ARCHIVED
+}
+
+enum PhoneChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model EmployeeDocument {
+  id              String                  @id @default(uuid()) @db.Uuid
+  companyId       String                  @db.Uuid
+  employeeId      String                  @db.Uuid
+  employee        Employee                @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  title           String
+  mediaType       String
+  size            Int
+  content         Bytes
+  employeeVisible Boolean
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+  archivedAt      DateTime?               @db.Timestamptz(3)
+  events          EmployeeDocumentEvent[]
+
+  @@unique([companyId, id])
+  @@index([companyId, employeeId, createdAt])
+}
+
+model EmployeeDocumentEvent {
+  id         String                 @id @default(uuid()) @db.Uuid
+  companyId  String                 @db.Uuid
+  documentId String                 @db.Uuid
+  document   EmployeeDocument       @relation(fields: [companyId, documentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorId    String                 @db.Uuid
+  action     EmployeeDocumentAction
+  reason     String?
+  createdAt  DateTime               @default(now()) @db.Timestamptz(3)
+
+  @@index([companyId, documentId, createdAt])
+}
+
+enum ProfileChangeField {
+  NAME
+  WORK_EMAIL
+}
+
+model ProfileChangeRequest {
+  id             String             @id @default(uuid()) @db.Uuid
+  companyId      String             @db.Uuid
+  employeeId     String             @db.Uuid
+  employee       Employee           @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  field          ProfileChangeField
+  previous       Json
+  proposed       Json
+  reason         String
+  status         PhoneChangeStatus  @default(PENDING)
+  pendingKey     Boolean?           @default(true)
+  requestedBy    String             @db.Uuid
+  requestedAt    DateTime           @default(now()) @db.Timestamptz(3)
+  decidedBy      String?            @db.Uuid
+  decidedAt      DateTime?          @db.Timestamptz(3)
+  decisionReason String?
+
+  @@unique([companyId, employeeId, field, pendingKey])
+  @@index([companyId, status, requestedAt])
+}
+
+model PhoneChangeRequest {
+  id             String            @id @default(uuid()) @db.Uuid
+  companyId      String            @db.Uuid
+  employeeId     String            @db.Uuid
+  employee       Employee          @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  previousPhone  String?
+  requestedPhone String
+  reason         String
+  status         PhoneChangeStatus @default(PENDING)
+  pendingKey     Boolean?          @default(true)
+  requestedBy    String            @db.Uuid
+  requestedAt    DateTime          @default(now()) @db.Timestamptz(3)
+  decidedBy      String?           @db.Uuid
+  decidedAt      DateTime?         @db.Timestamptz(3)
+  decisionReason String?
+
+  @@unique([companyId, employeeId, pendingKey])
+  @@index([companyId, status, requestedAt])
+}
+
+enum BranchWorkDateKind {
+  WORKDAY
+  HOLIDAY
+  OFF_DAY
+}
+
+enum AttendanceImportResult {
+  MATCHED_ORIGINAL
+  MATCHED_EFFECTIVE
+  CONFLICT
+  NO_RECORD
+}
+
+model BranchWorkDate {
+  id        String             @id @default(uuid()) @db.Uuid
+  companyId String             @db.Uuid
+  branchId  String             @db.Uuid
+  branch    Branch             @relation(fields: [companyId, branchId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  date      DateTime           @db.Date
+  kind      BranchWorkDateKind
+  reason    String
+  revision  Int
+  createdBy String             @db.Uuid
+  createdAt DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@unique([companyId, branchId, date, revision])
+  @@index([companyId, date, branchId])
+}
+
+model AttendanceImportBatch {
+  id        String                @id @default(uuid()) @db.Uuid
+  companyId String                @db.Uuid
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  source    String
+  createdBy String                @db.Uuid
+  createdAt DateTime              @default(now()) @db.Timestamptz(3)
+  rowCount  Int
+  rejected  Json
+  rows      AttendanceImportRow[]
+
+  @@unique([companyId, id])
+  @@index([companyId, createdAt])
+}
+
+model AttendanceImportRow {
+  id             String                 @id @default(uuid()) @db.Uuid
+  companyId      String                 @db.Uuid
+  batchId        String                 @db.Uuid
+  batch          AttendanceImportBatch  @relation(fields: [companyId, batchId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  employeeId     String                 @db.Uuid
+  employee       Employee               @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  rowNumber      Int
+  employeeNumber String
+  workDate       DateTime               @db.Date
+  checkIn        DateTime               @db.Timestamptz(3)
+  checkOut       DateTime               @db.Timestamptz(3)
+  result         AttendanceImportResult
+
+  @@unique([companyId, batchId, rowNumber])
+  @@unique([companyId, employeeId, workDate, checkIn, checkOut])
+}
+
+model EmployeeAssignmentHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  employeeId String   @db.Uuid
+  employee   Employee @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorId    String   @db.Uuid
+  previous   Json?
+  current    Json
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([companyId, employeeId, createdAt])
+}
